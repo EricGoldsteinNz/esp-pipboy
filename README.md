@@ -41,6 +41,10 @@ Install using the Web flasher.
 8. The pipboy screen should flash on when its finished. Congratulations you're done! You can now unplug the usb cable.
 
 ## Common Errors
+### Linux: Permissions to Access
+
+### ALL: "Failed to open serial port"
+The serial port is most likely already in use by another application. Check that you don't have Serial Monitor, PlatformIO, ArduinoIDE, or another browser tab with the flsaher already open. 
 
 
 # Build from Source

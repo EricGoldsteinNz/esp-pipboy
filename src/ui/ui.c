@@ -1,0 +1,428 @@
+#include "ui.h"
+#include "lang_images.h"
+#include "pipboyconfig.h"
+
+/*
+ * TODO Feature List
+ * Pull all attributes from config file
+ * MAP screen
+ * RADIO screen
+ * Play music on Speaker
+ */
+
+#define CELL_HEIGHT     46
+#define FADE_TIME_MS    400
+#define FADE_STAGGER_MS 110
+
+#define Light_green 0x31BA10
+#define Dark_green 0x004D08 
+
+#define SCREEN_HEIGHT 320
+#define SCREEN_WIDTH 480
+
+lv_obj_t *scr_Base;
+lv_obj_t *TL_STAT;
+lv_obj_t *TL_INV;
+
+//Fonts
+LV_FONT_DECLARE(Monofonto_10);
+LV_FONT_DECLARE(Monofonto_12);
+LV_FONT_DECLARE(Monofonto_14);
+LV_FONT_DECLARE(Monofonto_16);
+LV_FONT_DECLARE(Monofonto_18);
+LV_FONT_DECLARE(Monofonto_20);
+
+//Images
+//Note that images should be generated in the format "CF_TRUE_COLOR_ALPHA"
+LV_IMG_DECLARE(vaultboy_140);
+LV_IMG_DECLARE(STAT_gun);
+LV_IMG_DECLARE(STAT_reticle);
+LV_IMG_DECLARE(STAT_helmet);
+LV_IMG_DECLARE(STAT_shield);
+LV_IMG_DECLARE(STAT_bolt);
+LV_IMG_DECLARE(STAT_radiation);
+LV_IMG_DECLARE(INV_10mmPistol);
+
+
+//========================POSITIONING VARIABLES=============================
+//Please don't change these values unless you know what you are doing, changing them can alter the way the screen is displayed
+const int display_menu_y = 8;
+const int display_menu_drop = 20;
+const int display_menu_STAT = 60;
+const int display_menu_INV = 140;
+const int display_menu_DATA = 210;
+const int display_menu_MAP = 300;
+const int display_menu_RADIO = 370;
+static lv_point_t line_points1[4];
+static lv_point_t line_points2[4];
+
+//STAT tier two menu
+const int display_menu_STAT_menu_y = 32;
+const int display_menu_STAT_STATUS = 40;
+const int display_menu_STAT_SPECIAL = 130;
+const int display_menu_STAT_PERKS = 240;
+
+//Default player variables
+PIPBOYCONFIG pipboyconf;
+
+void drawRect(lv_obj_t *parent, int x, int y, int width, int height, lv_color_t fill){
+    lv_obj_t * rect = lv_obj_create(parent);
+    lv_obj_set_size(rect, width, height);
+    lv_obj_set_pos(rect, x, y);
+    lv_obj_set_style_bg_color(rect, fill, 0);
+    lv_obj_set_style_radius(rect, 0, 0); //Remove Radius
+    lv_obj_set_style_border_width(rect, 0, 0); // Remove border
+    lv_obj_clear_flag(rect, LV_OBJ_FLAG_SCROLLABLE);
+}
+
+void screen_clicked_cb(lv_event_t *e)
+{
+    lv_obj_clean(scr_Base);
+    LV_UNUSED(e);
+}
+
+void STAT_clicked_cb(lv_event_t *e)
+{
+    lv_obj_clean(scr_Base);
+    drawSTAT(scr_Base);
+}
+
+void INV_clicked_cb(lv_event_t *e)
+{
+    lv_obj_clean(scr_Base);
+    drawINV(scr_Base);
+}
+
+void DATA_clicked_cb(lv_event_t *e)
+{
+    lv_obj_clean(scr_Base);
+    drawtopLevelMenu(scr_Base, display_menu_DATA);
+    drawDATA(scr_Base);
+}
+
+void MAP_clicked_cb(lv_event_t *e)
+{
+    lv_obj_clean(scr_Base);
+    drawtopLevelMenu(scr_Base, display_menu_MAP);
+    drawMAP(scr_Base);
+}
+
+void RADIO_clicked_cb(lv_event_t *e)
+{
+    lv_obj_clean(scr_Base);
+    drawtopLevelMenu(scr_Base, display_menu_RADIO);
+    drawRADIO(scr_Base);
+}
+
+lv_obj_t *create_topLevelMenuItem(lv_obj_t *parent, const char *title, const int display_menu_x)
+{
+    lv_obj_t *lbltitle = lv_label_create(parent);
+    lv_label_set_text(lbltitle, title);
+    lv_obj_set_style_text_align(lbltitle, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_add_flag(lbltitle, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_pad_bottom(lbltitle, 10, 0);
+    lv_obj_align(lbltitle, LV_ALIGN_TOP_LEFT, display_menu_x, display_menu_y);
+    lv_obj_set_style_text_font(lbltitle, &Monofonto_20, 0);
+    lv_obj_set_style_text_color(lbltitle, lv_color_hex(Light_green), 0);
+    return lbltitle;
+}
+
+void drawtopLevelMenu(lv_obj_t *parent, int selectedItem){
+
+    //Draw labels
+    TL_STAT = create_topLevelMenuItem(parent, "STAT", display_menu_STAT);
+    lv_obj_add_event_cb(TL_STAT, STAT_clicked_cb, LV_EVENT_CLICKED, NULL);
+    TL_INV = create_topLevelMenuItem(parent, "INV", display_menu_INV);
+    lv_obj_add_event_cb(TL_INV, INV_clicked_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *TL_DATA = create_topLevelMenuItem(parent, "DATA", display_menu_DATA);
+    lv_obj_add_event_cb(TL_DATA, DATA_clicked_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *TL_MAP = create_topLevelMenuItem(parent, "MAP", display_menu_MAP);
+    lv_obj_add_event_cb(TL_MAP, MAP_clicked_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *TL_RADIO = create_topLevelMenuItem(parent, "RADIO", display_menu_RADIO);
+    lv_obj_add_event_cb(TL_RADIO, RADIO_clicked_cb, LV_EVENT_CLICKED, NULL);
+
+    int menuItemWidth = 0;
+    switch (selectedItem){
+        case display_menu_RADIO:
+            menuItemWidth = 55;
+            break;
+        case display_menu_MAP:
+            menuItemWidth = 33;
+            break;
+        case display_menu_DATA:
+            menuItemWidth = 44;
+            break;
+        case display_menu_INV:
+            menuItemWidth = 33;
+            break;
+        default: // display_menu_STAT
+            menuItemWidth = 44;
+            break;
+    }
+
+    line_points1[0].x = 0;
+    line_points1[0].y = display_menu_y + display_menu_drop;
+    line_points1[1].x = selectedItem - 10;
+    line_points1[1].y = display_menu_y + display_menu_drop; 
+    line_points1[2].x = selectedItem - 10;
+    line_points1[2].y = display_menu_y + display_menu_drop - 10;
+    line_points1[3].x = selectedItem - 2;
+    line_points1[3].y = display_menu_y + display_menu_drop - 10;
+
+    line_points2[0].x = selectedItem + menuItemWidth + 2;
+    line_points2[0].y = display_menu_y + display_menu_drop - 10;
+    line_points2[1].x = selectedItem + menuItemWidth + 10;
+    line_points2[1].y = display_menu_y + display_menu_drop - 10;
+    line_points2[2].x = selectedItem + menuItemWidth + 10;
+    line_points2[2].y = display_menu_y + display_menu_drop;
+    line_points2[3].x = SCREEN_WIDTH;
+    line_points2[3].y = display_menu_y + display_menu_drop;
+
+    /* 2. Configure line style */
+    static lv_style_t style_line;
+    lv_style_init(&style_line);
+    lv_style_set_line_width(&style_line, 2);
+    lv_style_set_line_color(&style_line, lv_color_hex(Light_green));
+    //lv_style_set_line_rounded(&style_line, true);
+
+    /* 3. Create the line objects and apply points and style */
+    lv_obj_t * line1 = lv_line_create(parent);
+    lv_line_set_points(line1, line_points1, 4);
+    lv_obj_add_style(line1, &style_line, 0);
+
+    lv_obj_t * line2 = lv_line_create(parent);
+    lv_line_set_points(line2, line_points2, 4);
+    lv_obj_add_style(line2, &style_line, 0);
+  
+}
+
+lv_obj_t *create_subTitleMenuItem(lv_obj_t *parent, const char *title, const int display_menu_x, lv_color_t color)
+{
+    lv_obj_t *lbltitle = lv_label_create(parent);
+    lv_label_set_text(lbltitle, title);
+    lv_obj_set_style_pad_bottom(lbltitle, 10, 0);
+    lv_obj_align(lbltitle, LV_ALIGN_TOP_LEFT, display_menu_x, display_menu_STAT_menu_y);
+    lv_obj_set_style_text_font(lbltitle, &Monofonto_18, 0);
+    lv_obj_set_style_text_color(lbltitle, color, 0);
+    return lbltitle;
+}
+
+void drawHealthBar(lv_obj_t *parent, int x, int y, int percent){
+    //TODO implement percentage fill. Two rectangles is probably the easiest way to do this
+    drawRect(parent,x,y,30,6,lv_color_hex(Light_green));
+}
+
+static void loadImage(lv_obj_t *parent, const void *src, int x, int y){
+    lv_obj_t * img = lv_img_create(parent);
+    lv_img_set_src(img, src);
+    lv_obj_align(img, LV_ALIGN_TOP_LEFT, x, y);
+}
+
+lv_obj_t *create_WeaponDisplayText(lv_obj_t *parent, const char *title, int x, int y){
+    lv_obj_t *lbltitle = lv_label_create(parent);
+    lv_label_set_text(lbltitle, title);
+    lv_obj_set_style_pad_bottom(lbltitle, 10, 0);
+    lv_obj_align(lbltitle, LV_ALIGN_TOP_LEFT, x, y);
+    lv_obj_set_style_text_font(lbltitle, &Monofonto_12, 0);
+    lv_obj_set_style_text_color(lbltitle, lv_color_hex(Light_green), 0);
+    return lbltitle;
+}
+
+lv_obj_t *create_FooterText(lv_obj_t *parent, const char *title, int x, int y){
+    lv_obj_t *lbltitle = lv_label_create(parent);
+    lv_label_set_text(lbltitle, title);
+    lv_obj_set_style_pad_bottom(lbltitle, 10, 0);
+    lv_obj_align(lbltitle, LV_ALIGN_TOP_LEFT, x, y);
+    lv_obj_set_style_text_font(lbltitle, &Monofonto_14, 0);
+    lv_obj_set_style_text_color(lbltitle, lv_color_hex(Light_green), 0);
+    return lbltitle;
+}
+
+void drawSTAT(lv_obj_t *parent){
+    drawtopLevelMenu(scr_Base, display_menu_STAT);
+    //Draw subMenu
+    create_subTitleMenuItem(parent, "STATUS", display_menu_STAT_STATUS, lv_color_hex(Light_green));
+    create_subTitleMenuItem(parent, "SPECIAL", display_menu_STAT_SPECIAL, lv_color_hex(Dark_green));
+    create_subTitleMenuItem(parent, "PERKS", display_menu_STAT_PERKS,lv_color_hex(Dark_green));
+
+    //Draw VaultBoy
+    lv_obj_t * imgVaultBoy = lv_gif_create(parent);
+    lv_gif_set_src(imgVaultBoy, &vaultboy_140);
+    lv_obj_align(imgVaultBoy, LV_ALIGN_TOP_LEFT, 197, 75);
+
+    //Draw healthbars
+    drawHealthBar(parent, 215, 66, 100);
+    drawHealthBar(parent, 140, 135, 100);
+    drawHealthBar(parent, 140, 200, 100);
+    drawHealthBar(parent, 300, 135, 100);
+    drawHealthBar(parent, 300, 200, 100);
+    drawHealthBar(parent, 215, 220, 100);
+
+    //Draw Weapon details
+    drawRect(parent,136,235,50,40,lv_color_hex(Dark_green));
+    drawRect(parent,190,235,20,40,lv_color_hex(Dark_green));
+    drawRect(parent,220,235,40,40,lv_color_hex(Dark_green));
+    drawRect(parent,264,235,20,40,lv_color_hex(Dark_green));
+    drawRect(parent,288,235,20,40,lv_color_hex(Dark_green));
+    drawRect(parent,312,235,20,40,lv_color_hex(Dark_green));
+
+    loadImage(parent, &STAT_gun, 140, 241);
+    loadImage(parent, &STAT_reticle, 192, 240);
+    create_WeaponDisplayText(parent, "18", 194, 261);
+    loadImage(parent, &STAT_helmet, 226, 243);
+    loadImage(parent, &STAT_shield, 267, 240);
+    create_WeaponDisplayText(parent, "10", 268, 261);
+    loadImage(parent, &STAT_bolt, 292, 240);
+    create_WeaponDisplayText(parent, "20", 292, 261);
+    loadImage(parent, &STAT_radiation, 313, 240); // TODO resize this image slightly smaller
+    create_WeaponDisplayText(parent, "10", 316, 261);
+
+    
+
+    lv_obj_t *lblPlayerName = create_FooterText(parent, "Goldstein", 0, 284);
+    lv_obj_set_width(lblPlayerName, SCREEN_WIDTH);
+    lv_obj_set_style_text_align(lblPlayerName,LV_TEXT_ALIGN_CENTER,0);
+    
+    //Draw Footer
+    drawRect(parent,5,304,115,16,lv_color_hex(Dark_green)); //HP background
+    create_FooterText(parent, "HP 217/217", 10, 305);
+    drawRect(parent,125,304,230,16,lv_color_hex(Dark_green)); //Level background
+    create_FooterText(parent, "Level 27", 130, 305);
+    //XP bar frame TODO
+    drawRect(parent,195,306,158,12,lv_color_hex(Light_green)); //XP bar fill
+    drawRect(parent,360,304,115,16,lv_color_hex(Dark_green)); //AP background
+    lv_obj_t *lblAP = create_FooterText(parent, "AP 70/70", 400, 305);
+    lv_obj_set_width(lblAP, 70);
+    lv_obj_set_style_text_align(lblAP,LV_TEXT_ALIGN_RIGHT,0);
+
+}
+
+
+void drawINVListItem(lv_obj_t *parent, char *title, int y, bool selected){
+    if(selected)drawRect(parent,4,y,150,20,lv_color_hex(Light_green));
+    lv_obj_t *lbltitle = lv_label_create(parent);
+    lv_label_set_text(lbltitle, title);
+    lv_obj_align(lbltitle, LV_ALIGN_TOP_LEFT, 22, y+2);
+    lv_obj_set_style_text_font(lbltitle, &Monofonto_16, 0);
+    lv_obj_set_style_text_color(lbltitle, selected?lv_color_hex(0x000000):lv_color_hex(Light_green), 0);
+}
+
+void drawINVItemStatsInstance(lv_obj_t *parent, int y, char *title, char *value){
+    drawRect(parent,270,y,180,18,lv_color_hex(Dark_green));
+    lv_obj_t *lbltitle = lv_label_create(parent);
+    lv_label_set_text(lbltitle, title);
+    lv_obj_align(lbltitle, LV_ALIGN_TOP_LEFT, 280, y+1);
+    lv_obj_set_style_text_font(lbltitle, &Monofonto_14, 0);
+    lv_obj_set_style_text_color(lbltitle, lv_color_hex(Light_green), 0);
+
+    lv_obj_t *lblvalue = lv_label_create(parent);
+    lv_label_set_text(lblvalue, value);
+    lv_obj_align(lblvalue, LV_ALIGN_TOP_LEFT, 280, y+1);
+    lv_obj_set_width(lblvalue, 160);
+    lv_obj_set_style_text_align(lblvalue,LV_TEXT_ALIGN_RIGHT,0);
+    lv_obj_set_style_text_font(lblvalue, &Monofonto_14, 0);
+    lv_obj_set_style_text_color(lblvalue, lv_color_hex(Light_green), 0);
+}
+
+void drawINV(lv_obj_t *parent){
+    drawtopLevelMenu(scr_Base, display_menu_INV);
+    //Draw subMenu
+    create_subTitleMenuItem(parent, "WEAPONS", display_menu_STAT_STATUS,lv_color_hex(Light_green));
+    create_subTitleMenuItem(parent, "APPAREL", display_menu_STAT_SPECIAL, lv_color_hex(Dark_green));
+    create_subTitleMenuItem(parent, "AID", display_menu_STAT_PERKS, lv_color_hex(Dark_green));
+
+
+    //TODO put item list in a scrollable box
+    //Draw Itemlist
+    int pos = 60;
+    int drop = 24;
+    drawINVListItem(parent, ".44 Pistol", pos, false);
+    drawINVListItem(parent, "10mm Pistol", pos+=drop, true);
+    drawINVListItem(parent, "Combat Shotgun", pos+=drop, false);
+    drawINVListItem(parent, "Fat Man", pos+=drop, false);
+    drawINVListItem(parent, "Minigun", pos+=drop, false);
+    drawINVListItem(parent, "Pipe Gun", pos+=drop, false);
+    drawINVListItem(parent, "Submachine Gun", pos+=drop, false);
+    drawINVListItem(parent, "Thirst Zapper", pos+=drop, false);
+    //Draw Selected Item image and stats
+    loadImage(parent, &INV_10mmPistol, 250, 60); //Image must be 180x120
+    drop = 20;
+    drawINVItemStatsInstance(parent,pos = 180,"Damage", "19");
+    drawINVItemStatsInstance(parent,pos+=drop,"Fire Rate", "48");
+    drawINVItemStatsInstance(parent,pos+=drop,"Range", "83");
+    drawINVItemStatsInstance(parent,pos+=drop,"Accuracy", "60");
+    drawINVItemStatsInstance(parent,pos+=drop,"Weight", "3.5");
+    drawINVItemStatsInstance(parent,pos+=drop,"Value", "50");
+
+
+    //Draw footer
+    drawRect(parent,5,304,115,16,lv_color_hex(Dark_green)); //Carry Weight background
+    create_FooterText(parent, "   245/400", 10, 305);
+    drawRect(parent,125,304,130,16,lv_color_hex(Dark_green)); //Caps background
+    create_FooterText(parent, "   1328", 130, 305);
+    //XP bar frame TODO
+    drawRect(parent,260,304,215,16,lv_color_hex(Dark_green)); //Equiped Weapon Stats background
+    lv_obj_t *lblAP = create_FooterText(parent, "18     46", 400, 305);
+    lv_obj_set_width(lblAP, 70);
+    lv_obj_set_style_text_align(lblAP,LV_TEXT_ALIGN_RIGHT,0);
+}
+
+
+void drawMAP(lv_obj_t *parent){
+    drawtopLevelMenu(scr_Base, display_menu_MAP);
+    //Draw subMenu
+    create_subTitleMenuItem(parent, "TEST", display_menu_STAT_STATUS,lv_color_hex(Light_green));
+    create_subTitleMenuItem(parent, "TEST2", display_menu_STAT_SPECIAL, lv_color_hex(Dark_green));
+    create_subTitleMenuItem(parent, "TEST3", display_menu_STAT_PERKS, lv_color_hex(Dark_green));
+
+}
+
+void drawDATA(lv_obj_t *parent){
+    // Create the QR code widget
+    lv_obj_t * qr = lv_qrcode_create(parent, 150, lv_color_hex(Light_green), lv_color_hex(0x000000));
+    //Center the qr code wideget on the display
+    lv_obj_center(qr);
+    //Set the qrcode data
+    const char * data = "https://instagram.com/sam_shute";
+    lv_qrcode_update(qr, data, strlen(data));
+}
+
+void drawRADIO(lv_obj_t *parent){
+    drawtopLevelMenu(scr_Base, display_menu_RADIO);
+    //Draw subMenu
+    create_subTitleMenuItem(parent, "WEAPONS", display_menu_STAT_STATUS,lv_color_hex(Light_green));
+    create_subTitleMenuItem(parent, "APPAREL", display_menu_STAT_SPECIAL, lv_color_hex(Dark_green));
+    create_subTitleMenuItem(parent, "AID", display_menu_STAT_PERKS, lv_color_hex(Dark_green));
+ 
+}
+
+void ui_init(void)
+{
+    lv_disp_t *disp = lv_disp_get_default();
+    lv_theme_t *theme = lv_theme_default_init(disp, lv_palette_main(LV_PALETTE_BLUE),
+                                              lv_palette_main(LV_PALETTE_RED), true, LV_FONT_DEFAULT);
+    lv_disp_set_theme(disp, theme);
+
+    //Setup base screen screen
+    scr_Base = lv_scr_act();
+    lv_obj_set_style_bg_color(scr_Base, lv_color_black(), 0);
+    lv_obj_clear_flag(scr_Base, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(scr_Base, 0, 0);
+    lv_obj_set_style_pad_gap(scr_Base, 0, 0);
+
+    //Mount the SD card and load configs
+    /*if(!SD.begin()){
+        tft.drawString("SD Card Mount Failure. Is it in yet?", 10, 20, 4);
+        tft.drawString("Booting with defaults", 10, 50, 4);
+        delay(5000);
+    }else if(SD.cardType() == CARD_NONE){
+        tft.drawString("SD Card may be corrupted.", 10, 20, 4);
+        while (true)delay(0);
+    }else{
+        Serial.println("SD card attached. Attempting to load config.");
+        loadConfig(SD, "/pipboy.conf", pipboyconf);
+        
+    }*/
+
+    drawSTAT(scr_Base);
+}

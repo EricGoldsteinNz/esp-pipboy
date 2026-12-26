@@ -1,0 +1,14 @@
+{
+  "name": "esp-pipboy Firmware",
+  "version": "1.0.0",
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        { "path": "bootloader.bin", "offset": 0 },
+        { "path": "partitions.bin", "offset": 32768 },
+        { "path": "esppipboy-v1.0.0.bin", "offset": 65536 }
+      ]
+    }
+  ]
+}

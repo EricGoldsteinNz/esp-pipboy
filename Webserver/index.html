@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ESP-pipboy Web Flasher</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+</head>
+<body style="font-family: sans-serif; text-align: center; margin-top: 50px;">
+  <h1>Install ESP-pipboy Firmware on JC3248W535</h1>
+  <p>Connect your display via USB-C and click below.</p>
+  
+  <esp-web-install-button manifest="./manifest.json">
+    <button slot="activate">Connect & Flash</button>
+  </esp-web-install-button>
+</body>
+</html>
