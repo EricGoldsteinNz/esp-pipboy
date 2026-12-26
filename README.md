@@ -32,7 +32,7 @@ Upcoming features:
 
 # Easy Mode install
 Install using the Web flasher.
-1. Browse to
+1. Browse to https://ericgoldsteinnz.github.io/esp-pipboy/
 2. Plug the JC3248W535 into your computer via USB-C
 3. Click "Connect & Flash"
 4. Select the device you want to flash. If you are unsure then plug and unplug the device to see which one disappears from the list.
