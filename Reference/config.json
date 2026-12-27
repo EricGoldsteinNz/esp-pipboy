@@ -1,0 +1,11 @@
+{
+	"debug":0,
+	"demo_mode":0,
+	"player_name": "Goldstein",
+	"player_level": "30",
+	"player_exp": "70",
+	"player_hp": "197",
+	"player_hp_max": "215",
+	"player_ap": "80",
+	"QRcode_URL":"https://instagram.com/sam_shute"
+}

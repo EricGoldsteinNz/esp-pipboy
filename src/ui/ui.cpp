@@ -1,6 +1,22 @@
 #include "ui.h"
 #include "lang_images.h"
 #include "pipboyconfig.h"
+#include "esp_log.h"
+//SD Card
+#include "esp_vfs_fat.h"
+#include "sdmmc_cmd.h"
+#include "driver/sdmmc_host.h"
+#include "driver/sdspi_host.h"
+#include "cJSON.h"
+#include "SDfunctions.h"
+
+using std::string;
+
+#define MOUNT_POINT "/sdcard"
+
+static const char *TAG = "PIPBOY";
+
+bool debug_mode = true;
 
 /*
  * TODO Feature List
@@ -218,9 +234,9 @@ static void loadImage(lv_obj_t *parent, const void *src, int x, int y){
     lv_obj_align(img, LV_ALIGN_TOP_LEFT, x, y);
 }
 
-lv_obj_t *create_WeaponDisplayText(lv_obj_t *parent, const char *title, int x, int y){
+lv_obj_t *create_WeaponDisplayText(lv_obj_t *parent, string title, int x, int y){
     lv_obj_t *lbltitle = lv_label_create(parent);
-    lv_label_set_text(lbltitle, title);
+    lv_label_set_text(lbltitle, title.c_str());
     lv_obj_set_style_pad_bottom(lbltitle, 10, 0);
     lv_obj_align(lbltitle, LV_ALIGN_TOP_LEFT, x, y);
     lv_obj_set_style_text_font(lbltitle, &Monofonto_12, 0);
@@ -228,9 +244,9 @@ lv_obj_t *create_WeaponDisplayText(lv_obj_t *parent, const char *title, int x, i
     return lbltitle;
 }
 
-lv_obj_t *create_FooterText(lv_obj_t *parent, const char *title, int x, int y){
+lv_obj_t *create_FooterText(lv_obj_t *parent, string title, int x, int y){
     lv_obj_t *lbltitle = lv_label_create(parent);
-    lv_label_set_text(lbltitle, title);
+    lv_label_set_text(lbltitle, title.c_str());
     lv_obj_set_style_pad_bottom(lbltitle, 10, 0);
     lv_obj_align(lbltitle, LV_ALIGN_TOP_LEFT, x, y);
     lv_obj_set_style_text_font(lbltitle, &Monofonto_14, 0);
@@ -250,7 +266,7 @@ void drawSTAT(lv_obj_t *parent){
     lv_gif_set_src(imgVaultBoy, &vaultboy_140);
     lv_obj_align(imgVaultBoy, LV_ALIGN_TOP_LEFT, 197, 75);
 
-    //Draw healthbars
+    //Draw healthbars //TODO make these user settable
     drawHealthBar(parent, 215, 66, 100);
     drawHealthBar(parent, 140, 135, 100);
     drawHealthBar(parent, 140, 200, 100);
@@ -265,7 +281,6 @@ void drawSTAT(lv_obj_t *parent){
     drawRect(parent,264,235,20,40,lv_color_hex(Dark_green));
     drawRect(parent,288,235,20,40,lv_color_hex(Dark_green));
     drawRect(parent,312,235,20,40,lv_color_hex(Dark_green));
-
     loadImage(parent, &STAT_gun, 140, 241);
     loadImage(parent, &STAT_reticle, 192, 240);
     create_WeaponDisplayText(parent, "18", 194, 261);
@@ -277,21 +292,19 @@ void drawSTAT(lv_obj_t *parent){
     loadImage(parent, &STAT_radiation, 313, 240); // TODO resize this image slightly smaller
     create_WeaponDisplayText(parent, "10", 316, 261);
 
-    
-
-    lv_obj_t *lblPlayerName = create_FooterText(parent, "Goldstein", 0, 284);
+    lv_obj_t *lblPlayerName = create_FooterText(parent, pipboyconf.player_name, 0, 284);
     lv_obj_set_width(lblPlayerName, SCREEN_WIDTH);
     lv_obj_set_style_text_align(lblPlayerName,LV_TEXT_ALIGN_CENTER,0);
     
     //Draw Footer
     drawRect(parent,5,304,115,16,lv_color_hex(Dark_green)); //HP background
-    create_FooterText(parent, "HP 217/217", 10, 305);
+    create_FooterText(parent, "HP "+pipboyconf.player_hp+"/"+pipboyconf.player_hp_max, 10, 305);
     drawRect(parent,125,304,230,16,lv_color_hex(Dark_green)); //Level background
-    create_FooterText(parent, "Level 27", 130, 305);
+    create_FooterText(parent, "Level " + pipboyconf.player_level, 130, 305);
     //XP bar frame TODO
     drawRect(parent,195,306,158,12,lv_color_hex(Light_green)); //XP bar fill
     drawRect(parent,360,304,115,16,lv_color_hex(Dark_green)); //AP background
-    lv_obj_t *lblAP = create_FooterText(parent, "AP 70/70", 400, 305);
+    lv_obj_t *lblAP = create_FooterText(parent, "AP "+pipboyconf.player_ap+"/"+pipboyconf.player_ap, 400, 305);
     lv_obj_set_width(lblAP, 70);
     lv_obj_set_style_text_align(lblAP,LV_TEXT_ALIGN_RIGHT,0);
 
@@ -367,6 +380,15 @@ void drawINV(lv_obj_t *parent){
     lv_obj_set_style_text_align(lblAP,LV_TEXT_ALIGN_RIGHT,0);
 }
 
+void drawDATA(lv_obj_t *parent){
+    // Create the QR code widget
+    lv_obj_t * qr = lv_qrcode_create(parent, 150, lv_color_hex(Light_green), lv_color_hex(0x000000));
+    //Center the qr code wideget on the display
+    lv_obj_center(qr);
+    //Set the qrcode data
+    const char * data = pipboyconf.QRcode_URL.c_str();
+    lv_qrcode_update(qr, data, strlen(data));
+}
 
 void drawMAP(lv_obj_t *parent){
     drawtopLevelMenu(scr_Base, display_menu_MAP);
@@ -375,16 +397,6 @@ void drawMAP(lv_obj_t *parent){
     create_subTitleMenuItem(parent, "TEST2", display_menu_STAT_SPECIAL, lv_color_hex(Dark_green));
     create_subTitleMenuItem(parent, "TEST3", display_menu_STAT_PERKS, lv_color_hex(Dark_green));
 
-}
-
-void drawDATA(lv_obj_t *parent){
-    // Create the QR code widget
-    lv_obj_t * qr = lv_qrcode_create(parent, 150, lv_color_hex(Light_green), lv_color_hex(0x000000));
-    //Center the qr code wideget on the display
-    lv_obj_center(qr);
-    //Set the qrcode data
-    const char * data = "https://instagram.com/sam_shute";
-    lv_qrcode_update(qr, data, strlen(data));
 }
 
 void drawRADIO(lv_obj_t *parent){
@@ -396,8 +408,46 @@ void drawRADIO(lv_obj_t *parent){
  
 }
 
+void init_sdcard(){
+    sdmmc_card_t *card = NULL;
+
+    // Keep GPIO 10 (CS/DAT3) high so the card stays in SD mode
+    gpio_reset_pin(GPIO_NUM_10);
+    gpio_set_direction(GPIO_NUM_10, GPIO_MODE_OUTPUT);
+    gpio_set_level(GPIO_NUM_10, 1);
+
+    esp_vfs_fat_sdmmc_mount_config_t mount_config = {
+        .format_if_mount_failed = false,
+        .max_files = 5,
+        .allocation_unit_size = 16 * 1024
+    };
+
+    sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+    sdmmc_slot_config_t slot_config = SDMMC_SLOT_CONFIG_DEFAULT();
+    slot_config.width = 1;
+    slot_config.clk = GPIO_NUM_12;
+    slot_config.cmd = GPIO_NUM_11;
+    slot_config.d0  = GPIO_NUM_13;
+    slot_config.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
+
+    esp_err_t ret = esp_vfs_fat_sdmmc_mount("/sdcard", &host, &slot_config, &mount_config, &card);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "SD mount failed: %s", esp_err_to_name(ret));
+        return;
+    }
+    
+    // Read & parse "/sdcard/config.json"
+    ESP_LOGI(TAG,"SD card attached. Attempting to load config.");
+    readConfigFromSD(MOUNT_POINT "/config.json", &pipboyconf);
+
+    // Cleanup when finished
+    esp_vfs_fat_sdcard_unmount("/sdcard", card);
+
+}
+
 void ui_init(void)
 {
+    if(debug_mode)vTaskDelay(pdMS_TO_TICKS(3000)); // Wait 3s for USB monitor to attach
     lv_disp_t *disp = lv_disp_get_default();
     lv_theme_t *theme = lv_theme_default_init(disp, lv_palette_main(LV_PALETTE_BLUE),
                                               lv_palette_main(LV_PALETTE_RED), true, LV_FONT_DEFAULT);
@@ -410,19 +460,7 @@ void ui_init(void)
     lv_obj_set_style_pad_all(scr_Base, 0, 0);
     lv_obj_set_style_pad_gap(scr_Base, 0, 0);
 
-    //Mount the SD card and load configs
-    /*if(!SD.begin()){
-        tft.drawString("SD Card Mount Failure. Is it in yet?", 10, 20, 4);
-        tft.drawString("Booting with defaults", 10, 50, 4);
-        delay(5000);
-    }else if(SD.cardType() == CARD_NONE){
-        tft.drawString("SD Card may be corrupted.", 10, 20, 4);
-        while (true)delay(0);
-    }else{
-        Serial.println("SD card attached. Attempting to load config.");
-        loadConfig(SD, "/pipboy.conf", pipboyconf);
-        
-    }*/
+    init_sdcard();
 
     drawSTAT(scr_Base);
 }

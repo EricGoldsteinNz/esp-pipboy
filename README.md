@@ -20,6 +20,8 @@ Upcoming features:
 - USB-C Cable. Any cable should be fine as long as it supports data transmission.
 
 ## Added Features
+- SD Card
+ - For loading custom attributes
 - Battery for portability.
  - PL103665 3000mah battery gives ~18 hours of battery life (at last test). Definitely less if music is playing
  - The header is a 2pin JST 1.25
@@ -39,6 +41,11 @@ Install using the Web flasher.
 5. Click "Connect". Click "Install esp-pipboy Firmware". Click "Install".
 7. Wait for the firmware to install.
 8. The pipboy screen should flash on when its finished. Congratulations you're done! You can now unplug the usb cable.
+
+# Custom Attributes
+- Extract the SD card and put it into your computer. You may need a USB-SDcard adapter for this.
+- If it's not already there, place a copy of the config.json file from the *Reference* folder into the root of the SD card. It cannot be inside any folders.
+- Edit this json file using notepad/text editor/etc
 
 ## Common Errors
 ### Linux: Permissions to Access

@@ -17,7 +17,7 @@ static const char *TAG = "main";
 /* Turn the backlight off after this much inactivity and wake on touch, e.g. 60000; 0 keeps it on */
 #define APP_SCREEN_OFF_MS       0
 
-void app_main(void)
+extern "C" void app_main(void)
 {
     esp_chip_info_t chip_info;
     uint32_t flash_size = 0;
