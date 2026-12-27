@@ -5,9 +5,9 @@ Built on top of Northman54's excellent 'JC3248W535 ESP-IDF + LVGL base project'.
 
 Key features:
 - Proper functional implementation, not static screenshots
+- User settable character attributes. Loaded at runtime from the SD card.
 
 Upcoming features:
-- User settable character attributes. Loaded at runtime from the SD card.
 - Reconfiguration via WiFi
 - Background Music
 - Scan lines
@@ -15,22 +15,22 @@ Upcoming features:
 # Parts List
 ## Minimum
 - JC3248W535 ESP32-S3 Dev Board
- - https://www.aliexpress.com/item/1005008555464310.html
- - https://www.aliexpress.com/item/1005007641039070.html
+    - https://www.aliexpress.com/item/1005008555464310.html
+    - https://www.aliexpress.com/item/1005007641039070.html
 - USB-C Cable. Any cable should be fine as long as it supports data transmission.
 
 ## Added Features
 - SD Card
- - For loading custom attributes
+    - For loading custom attributes
 - Battery for portability.
- - PL103665 3000mah battery gives ~18 hours of battery life (at last test). Definitely less if music is playing
- - The header is a 2pin JST 1.25
- - https://www.aliexpress.com/item/1005012786193164.html
+    - PL103665 3000mah battery gives ~18 hours of battery life (at last test). Definitely less if music is playing
+    - The header is a 2pin JST 1.25
+    - https://www.aliexpress.com/item/1005012786193164.html
 - 1-Pole 5-Position Rotary Switch
- - You can alternatively use a 10 or 12 Position Rotary Switch if they are more available in your country, you'll just need to adjust the stop washer yourself
+    - You can alternatively use a 10 or 12 Position Rotary Switch if they are more available in your country, you'll just need to adjust the stop washer yourself
 - EC11 Rotary Encoder 
 - Speaker for music
- - The header is a 2pin JST 1.25
+    - The header is a 2pin JST 1.25
 
 # Easy Mode install
 Install using the Web flasher.
