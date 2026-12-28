@@ -36,9 +36,9 @@ bool debug_mode = true;
 #define SCREEN_HEIGHT 320
 #define SCREEN_WIDTH 480
 
-lv_obj_t *scr_Base;
-lv_obj_t *TL_STAT;
-lv_obj_t *TL_INV;
+lv_obj_t * scr_Base;
+lv_obj_t * TL_STAT;
+lv_obj_t * TL_INV;
 
 //Fonts
 LV_FONT_DECLARE(Monofonto_10);
@@ -50,6 +50,7 @@ LV_FONT_DECLARE(Monofonto_20);
 
 //Images
 //Note that images should be generated in the format "CF_TRUE_COLOR_ALPHA"
+//https://lvgl.io/tools/imageconverter
 LV_IMG_DECLARE(vaultboy_140);
 LV_IMG_DECLARE(STAT_gun);
 LV_IMG_DECLARE(STAT_reticle);
@@ -58,6 +59,8 @@ LV_IMG_DECLARE(STAT_shield);
 LV_IMG_DECLARE(STAT_bolt);
 LV_IMG_DECLARE(STAT_radiation);
 LV_IMG_DECLARE(INV_10mmPistol);
+LV_IMG_DECLARE(MAP_test);
+
 
 
 //========================POSITIONING VARIABLES=============================
@@ -81,6 +84,11 @@ const int display_menu_STAT_PERKS = 240;
 //Default player variables
 PIPBOYCONFIG pipboyconf;
 
+
+//RADIO objects
+lv_obj_t * songList;
+static lv_obj_t * currentSong = NULL;
+
 void drawRect(lv_obj_t *parent, int x, int y, int width, int height, lv_color_t fill){
     lv_obj_t * rect = lv_obj_create(parent);
     lv_obj_set_size(rect, width, height);
@@ -91,26 +99,23 @@ void drawRect(lv_obj_t *parent, int x, int y, int width, int height, lv_color_t 
     lv_obj_clear_flag(rect, LV_OBJ_FLAG_SCROLLABLE);
 }
 
-void screen_clicked_cb(lv_event_t *e)
-{
-    lv_obj_clean(scr_Base);
-    LV_UNUSED(e);
-}
-
 void STAT_clicked_cb(lv_event_t *e)
 {
+    ESP_LOGI(TAG,"Switched to STAT");
     lv_obj_clean(scr_Base);
     drawSTAT(scr_Base);
 }
 
 void INV_clicked_cb(lv_event_t *e)
 {
+    ESP_LOGI(TAG,"Switched to INV");
     lv_obj_clean(scr_Base);
     drawINV(scr_Base);
 }
 
 void DATA_clicked_cb(lv_event_t *e)
 {
+    ESP_LOGI(TAG,"Switched to DATA");
     lv_obj_clean(scr_Base);
     drawtopLevelMenu(scr_Base, display_menu_DATA);
     drawDATA(scr_Base);
@@ -118,6 +123,7 @@ void DATA_clicked_cb(lv_event_t *e)
 
 void MAP_clicked_cb(lv_event_t *e)
 {
+    ESP_LOGI(TAG,"Switched to MAP");
     lv_obj_clean(scr_Base);
     drawtopLevelMenu(scr_Base, display_menu_MAP);
     drawMAP(scr_Base);
@@ -125,6 +131,7 @@ void MAP_clicked_cb(lv_event_t *e)
 
 void RADIO_clicked_cb(lv_event_t *e)
 {
+    ESP_LOGI(TAG,"Switched to RADIO");
     lv_obj_clean(scr_Base);
     drawtopLevelMenu(scr_Base, display_menu_RADIO);
     drawRADIO(scr_Base);
@@ -337,6 +344,56 @@ void drawINVItemStatsInstance(lv_obj_t *parent, int y, char *title, char *value)
     lv_obj_set_style_text_color(lblvalue, lv_color_hex(Light_green), 0);
 }
 
+static void RADIO_SongSelected_event_handler(lv_event_t * e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    lv_obj_t * obj = lv_event_get_target(e);
+    if(code == LV_EVENT_CLICKED) {
+        //ESP_LOGI(TAG,"Clicked: %s, SELECTED: %d", lv_label_get_text(obj), currentSong == obj);
+        if(currentSong == obj) {
+            currentSong = NULL;
+        }
+        else {
+            currentSong = obj;
+        }
+        lv_obj_t * parent = lv_obj_get_parent(obj);
+        uint32_t i;
+        for(i = 0; i < lv_obj_get_child_cnt(parent); i++) {
+            lv_obj_t * child = lv_obj_get_child(parent, i);
+            if(child == currentSong) {
+                lv_obj_add_state(child, LV_STATE_CHECKED);
+                lv_label_set_long_mode(child, LV_LABEL_LONG_SCROLL_CIRCULAR);
+                lv_obj_set_style_text_color(child, lv_color_hex(0x000000), 0); // Make text black
+                lv_obj_set_style_bg_color(child, lv_color_hex(Light_green), 0);
+                lv_obj_set_style_bg_opa(child, LV_OPA_COVER, LV_PART_MAIN);  
+            }
+            else {
+                lv_obj_clear_state(child, LV_STATE_CHECKED);
+                lv_label_set_long_mode(child, LV_LABEL_LONG_DOT);
+                lv_obj_set_style_text_color(child, lv_color_hex(Light_green), 0); // Make text Fallout green
+                lv_obj_set_style_bg_color(child, lv_color_hex(0x000000), 0);
+                lv_obj_set_style_bg_opa(child, LV_OPA_TRANSP, LV_PART_MAIN);  
+            }
+        }
+    }
+}
+
+void createRADIObutton(lv_obj_t *parent, char *title){
+    //if(selected)drawRect(parent,4,y,150,20,lv_color_hex(Light_green));
+    lv_obj_t *lbltitle = lv_label_create(parent);
+    lv_obj_add_flag(lbltitle, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(lbltitle, RADIO_SongSelected_event_handler, LV_EVENT_CLICKED, NULL);
+    lv_label_set_long_mode(lbltitle, LV_LABEL_LONG_DOT);
+    // Lock height to 1 line (font line_height + top/bottom padding) so it doesn't wrap
+    lv_obj_set_height(lbltitle, Monofonto_20.line_height + 16);
+    lv_label_set_text(lbltitle, title);
+    lv_obj_set_width(lbltitle, lv_pct(100));
+    lv_obj_set_style_pad_ver(lbltitle, 8, 0); // Add vertical breathing room
+    lv_obj_set_style_text_font(lbltitle, &Monofonto_20, 0); // Set the font size
+    lv_obj_set_style_text_color(lbltitle, lv_color_hex(Light_green), 0); // Make it Fallout green
+    
+}
+
 void drawINV(lv_obj_t *parent){
     drawtopLevelMenu(scr_Base, display_menu_INV);
     //Draw subMenu
@@ -381,10 +438,11 @@ void drawINV(lv_obj_t *parent){
 }
 
 void drawDATA(lv_obj_t *parent){
+    int qrsize = 250;
     // Create the QR code widget
-    lv_obj_t * qr = lv_qrcode_create(parent, 150, lv_color_hex(Light_green), lv_color_hex(0x000000));
+    lv_obj_t * qr = lv_qrcode_create(parent, qrsize, lv_color_hex(Light_green), lv_color_hex(0x000000));
     //Center the qr code wideget on the display
-    lv_obj_center(qr);
+    lv_obj_align(qr, LV_ALIGN_TOP_LEFT, (480-250)/2, 50);
     //Set the qrcode data
     const char * data = pipboyconf.QRcode_URL.c_str();
     lv_qrcode_update(qr, data, strlen(data));
@@ -392,20 +450,105 @@ void drawDATA(lv_obj_t *parent){
 
 void drawMAP(lv_obj_t *parent){
     drawtopLevelMenu(scr_Base, display_menu_MAP);
-    //Draw subMenu
-    create_subTitleMenuItem(parent, "TEST", display_menu_STAT_STATUS,lv_color_hex(Light_green));
-    create_subTitleMenuItem(parent, "TEST2", display_menu_STAT_SPECIAL, lv_color_hex(Dark_green));
-    create_subTitleMenuItem(parent, "TEST3", display_menu_STAT_PERKS, lv_color_hex(Dark_green));
 
+    // Draw Map
+    loadImage(parent, &MAP_test, 0, 45); 
+    //Size x = 480, y 45 to 300 = 255
+
+    // Draw Footer
+    drawRect(parent,5,304,115,16,lv_color_hex(Dark_green)); //Date background
+    create_FooterText(parent, "10.23.2077", 10, 305);
+    drawRect(parent,125,304,115,16,lv_color_hex(Dark_green)); //Time background
+    create_FooterText(parent, "9:42 AM", 130, 305);
+    drawRect(parent,245,304,230,16,lv_color_hex(Dark_green)); //Location background
+    lv_obj_t *lblAP = create_FooterText(parent, "New Zealand", 250, 305);
+    lv_obj_set_width(lblAP, 220);
+    lv_obj_set_style_text_align(lblAP,LV_TEXT_ALIGN_RIGHT,0);
+}
+
+void drawRADIOChartData(lv_obj_t *chart, int raw_data[], int raw_data_size){
+    // Increase total points on the chart for higher curve resolution
+    uint16_t steps_per_segment = 10;
+    uint16_t total_points = (raw_data_size - 1) * steps_per_segment + 1;
+
+    lv_chart_set_point_count(chart, total_points);
+
+    // Hide dots and round line joints 
+    lv_chart_series_t * series = lv_chart_add_series(chart, lv_color_hex(Light_green), LV_CHART_AXIS_PRIMARY_Y);
+
+    // Fill chart using Catmull-Rom spline interpolation
+    for (int i = 0; i < raw_data_size - 1; i++) {
+        int32_t p0 = (i == 0) ? raw_data[i] : raw_data[i - 1];
+        int32_t p1 = raw_data[i];
+        int32_t p2 = raw_data[i + 1];
+        int32_t p3 = (i + 2 >= raw_data_size) ? raw_data[i + 1] : raw_data[i + 2];
+
+        for (int step = 0; step < steps_per_segment; step++) {
+            float t = (float)step / steps_per_segment;
+            float t2 = t * t;
+            float t3 = t2 * t;
+
+            /* Catmull-Rom spline formula */
+            int32_t val = 0.5f * ((2 * p1) + (-p0 + p2) * t +
+                        (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+                        (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+
+            lv_chart_set_next_value(chart, series, val);
+        }
+    }
+    lv_chart_set_next_value(chart, series, raw_data[raw_data_size - 1]);
 }
 
 void drawRADIO(lv_obj_t *parent){
     drawtopLevelMenu(scr_Base, display_menu_RADIO);
-    //Draw subMenu
-    create_subTitleMenuItem(parent, "WEAPONS", display_menu_STAT_STATUS,lv_color_hex(Light_green));
-    create_subTitleMenuItem(parent, "APPAREL", display_menu_STAT_SPECIAL, lv_color_hex(Dark_green));
-    create_subTitleMenuItem(parent, "AID", display_menu_STAT_PERKS, lv_color_hex(Dark_green));
- 
+    //TODO make it play music
+    songList = lv_list_create(scr_Base);
+    lv_obj_set_style_pad_row(songList, 5, 0);
+    lv_obj_set_style_bg_color(songList, lv_color_black(), 0);
+    lv_obj_set_style_border_width(songList, 0, LV_PART_MAIN);
+    lv_obj_set_size(songList, 240, 240);
+    lv_obj_align(songList, LV_ALIGN_TOP_LEFT, 5, 50);
+    lv_obj_set_scrollbar_mode(songList, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_scroll_dir(songList, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(songList, LV_SCROLLBAR_MODE_OFF);
+    
+    // Create the song list
+    createRADIObutton(songList, "Ain't That a Kick in the Head");
+    createRADIObutton(songList, "Big Iron");
+    createRADIObutton(songList, "Butcher Pete");
+    createRADIObutton(songList, "Crawl Out");
+    createRADIObutton(songList, "I Don't Want to Set the World on Fire");
+    createRADIObutton(songList, "Jingle, Jangle, Jingle");
+    createRADIObutton(songList, "Set the World");
+    createRADIObutton(songList, "Uranium Fever");
+
+    // Select the first button by default
+    currentSong = lv_obj_get_child(songList, 0);
+    lv_obj_add_state(currentSong, LV_STATE_CHECKED);
+
+
+    // Create the sound graph
+    lv_obj_t * chart = lv_chart_create(scr_Base);
+    lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
+    lv_obj_set_size(chart, 200, 200);
+    lv_obj_align(chart, LV_ALIGN_TOP_LEFT, 260, 50);
+    lv_obj_set_style_bg_color(chart, lv_color_black(), 0);
+    lv_obj_set_style_border_color(chart, lv_color_hex(Light_green), 0);
+    lv_chart_set_div_line_count(chart, 0, 0);
+    lv_obj_set_style_radius(chart, 0, 0);
+    lv_obj_set_style_border_width(chart, 2, 0);
+    lv_obj_set_style_border_side(chart, LV_BORDER_SIDE_BOTTOM | LV_BORDER_SIDE_RIGHT, 0);
+    lv_obj_set_style_size(chart, 0, LV_PART_INDICATOR); // We dont want indicator dots
+    lv_obj_set_style_line_rounded(chart, true, LV_PART_ITEMS);
+    
+    /*Prefill with data*/
+    int raw_data[] = {45, 55, 35, 65, 45, 70, 30, 75, 20};
+    drawRADIOChartData(chart, raw_data, (sizeof(raw_data) / sizeof(raw_data[0])));
+
+    //lv_timer_create(add_data, 300, chart);
+
+    //Draw Footer
+    drawRect(parent,5,304,470,16,lv_color_hex(Dark_green)); //Blank footer background
 }
 
 void init_sdcard(){

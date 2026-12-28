@@ -16,6 +16,8 @@ lv_obj_t *create_subTitleMenuItem(lv_obj_t *parent, const char *title, const int
 
 void drawHealthBar(lv_obj_t *parent, int x, int y, int percent);
 
+void drawINVItemStatsInstance(lv_obj_t *parent, int y, char *title, char *value);
+
 void drawSTAT(lv_obj_t *parent);
 
 void drawINV(lv_obj_t *parent);
